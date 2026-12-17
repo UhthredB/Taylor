@@ -772,6 +772,14 @@
     }
     .md-content li { margin: 8px 0; line-height: 1.6; }
 
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      margin: 16px 0;
+    }
+    .table-scroll table {
+      margin: 0;
+    }
     .md-content table {
       width: 100%;
       border-collapse: collapse;
@@ -797,6 +805,7 @@
       border: 1px solid var(--border);
       color: var(--text);
       vertical-align: top;
+      overflow-wrap: anywhere;
     }
     .md-content table tbody tr:nth-child(even) td {
       background: var(--surface-2);
@@ -1651,8 +1660,18 @@
         const renderer = new marked.Renderer();
 
         const origHeading = renderer.heading;
-        renderer.heading = function({ text, depth }) {
-          const level = depth === 1 ? 2 : depth;
+        renderer.heading = function(textOrToken, levelArg) {
+          let text, depth;
+          if (textOrToken && typeof textOrToken === 'object') {
+            depth = textOrToken.depth;
+            text = this.parser && textOrToken.tokens
+              ? this.parser.parseInline(textOrToken.tokens)
+              : (textOrToken.text || '');
+          } else {
+            text = textOrToken;
+            depth = levelArg;
+          }
+          const level = depth === 1 ? 2 : (depth || 2);
           return `<h${level}>${text}</h${level}>`;
         };
 
@@ -1665,7 +1684,9 @@
       configureMarked();
 
       function renderMarkdown(md) {
-        let html = marked.parse(md || '');
+        const cleaned = (md || '').replace(/\[([^\]|]+)\s*\|\s*(https?:\/\/[^|\s\]]+)\s*\|\s*([^\]]+)\]/g, '[$1]($2) ($3)');
+        let html = marked.parse(cleaned);
+        html = html.replace(/<table([\s\S]*?)<\/table>/g, '<div class="table-scroll"><table$1</table></div>');
 
         // Signal badges
         html = html.replace(/✅\s*([^<\n]+)/g, '<span class="signal-badge signal-green">✅ $1</span>');
