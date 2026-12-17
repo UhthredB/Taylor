@@ -1555,6 +1555,9 @@
   <!-- PDF Render Zone -->
   <div id="pdf-render-zone"></div>
 
+  <!-- Preloaded Packet Slot (populated by scripts/build-packet.py for zero-server local runs) -->
+  <script id="taylor-packet" type="application/json">null</script>
+
   <!-- ═══════════════════════════════════════════
        JAVASCRIPT
   ═══════════════════════════════════════════ -->
@@ -2670,8 +2673,46 @@ If proceeding:
       /* ═══════════════════════════════════════
          INITIALIZATION
       ═══════════════════════════════════════ */
-      // Show the input screen by default
-      showScreen('input');
+      function loadPreloadedPacket() {
+        const el = document.getElementById('taylor-packet');
+        let pkt = window.__TAYLOR_PACKET__ || null;
+        if (!pkt && el && el.textContent.trim() && el.textContent.trim() !== 'null') {
+          try {
+            pkt = JSON.parse(el.textContent);
+          } catch (err) {
+            console.warn('Failed to parse embedded taylor-packet:', err);
+          }
+        }
+        if (!pkt || !pkt.companyName || !Array.isArray(pkt.phaseOutputs)) {
+          return false;
+        }
+
+        const cfg = pkt.config || {};
+        state.companyName = pkt.companyName;
+        state.config = {
+          startup: pkt.companyName,
+          vertical: cfg.vertical || 'TO BE DETERMINED',
+          stage: cfg.stage || 'Series A',
+          checkSize: cfg.checkSize || '',
+          thesis: cfg.thesis || 'General VC',
+          callTime: cfg.callTime || '1 hour',
+        };
+        state.phaseOutputs = [0, 1, 2, 3].map(i => String(pkt.phaseOutputs[i] || ''));
+        state.phasesCompleted = state.phaseOutputs.map(s => s.trim().length > 0);
+        state.phaseErrors = [false, false, false, false];
+
+        const subtitleEl = document.querySelector('.header-subtitle');
+        if (subtitleEl) {
+          subtitleEl.textContent = pkt.modelLabel || 'Generated via Agent Mode';
+        }
+
+        showResults();
+        return true;
+      }
+
+      if (!loadPreloadedPacket()) {
+        showScreen('input');
+      }
     })();
   </script>
 </body>
